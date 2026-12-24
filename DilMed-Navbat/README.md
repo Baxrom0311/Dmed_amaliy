@@ -36,9 +36,15 @@ ham `Shifokor2026!` paroli bilan kiradi. Yangi bemor "Ro'yxatdan o'tish" orqali 
 - **Chipta raqami** qabul vaqtining tartib raqami. Masalan, shifokor 08:00 dan 15 daqiqalik qabul qilsa,
   11:15 dagi chipta `014` bo'ladi.
 - **Navbat olish:** bemor kun va vaqtni tanlaydi, chipta "tasdiq kutilmoqda" holatida bo'ladi.
-  Shifokor tasdiqlaydi yoki sababini yozib rad etadi.
+  Shifokor tasdiqlaydi yoki sababini yozib rad etadi (javob bermasa, quyidagi avtomatik qoida ishlaydi).
 - **Bekor qilish:** tasdiqlanmagan navbat darhol bekor bo'ladi. Tasdiqlanganini bekor qilish uchun bemor sabab
-  yozadi, shifokor rozi bo'ladi yoki o'z sababini ko'rsatib rad etadi.
+  yozadi, shifokor rozi bo'ladi yoki o'z sababini ko'rsatib rad etadi. Rad etilsa, navbat kuchda qoladi.
+- **Shifokor javob bermasa:** qabulga 1 soat qolganda javobsiz yangi navbat avtomatik tasdiqlanadi,
+  javobsiz bekor qilish so'rovi esa avtomatik qabul qilinadi. Bemor ham, shifokor ham xabar oladi.
+  O'tgan kundan qolgan, lekin qabul qilinmagan navbat "Kelmadi" bo'ladi.
+- **Kechikkan bemor:** shifokor istalgan tasdiqlangan bemorni chaqira oladi. Agar u kechikkan bemorni
+  o'tkazib, keyingisini chaqirsa, kechikkan bemor ro'yxatda "Kechikdi" deb ko'rinadi va boshqa
+  bemorlarning "nechta kishi qoldi" hisobiga kirmaydi. U kelganda shifokor uni chaqiradi.
 - **Shifokor yozilishni yopishi mumkin.** Bunda sabab yozish shart va bemorlar shifokor kartasida shu sababni ko'radi.
 - **Dam olish kuni** qo'shilsa, o'sha kundagi navbatlar bekor qilinadi va bemorlarga xabar boradi.
 - **Kasallik tarixini** faqat bemorning o'zi va u yozilgan shifokor ko'radi, admin ko'rmaydi.

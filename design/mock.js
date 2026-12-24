@@ -148,7 +148,7 @@
     ['DELETE', /^\/patient\/records\/(\d+)$/, (b, id) => { const i = records.findIndex((r) => r.id === Number(id) && r.patient_id === me.id && !r.doctor_id); records.splice(i, 1); return { ok: true }; }],
     ['GET', /^\/doctor\/counts$/, () => ({ requests: appts.filter((a) => a.doctor_id === me.id && ['pending', 'cancel_requested'].includes(a.status)).length, notifications: notifs.filter((n) => n.user_id === me.id && !n.read).length })],
     ['GET', /^\/doctor\/today$/, () => { need('doctor'); const mine = appts.filter((a) => a.doctor_id === me.id), td = mine.filter((a) => a.date === TODAY);
-      return { date: TODAY, doctor: docView(Dc(me.id)), current: (td.find((a) => a.status === 'in_progress') && apView(td.find((a) => a.status === 'in_progress'))) || null,
+      return { date: TODAY, auto_min: 60, doctor: docView(Dc(me.id)), current: (td.find((a) => a.status === 'in_progress') && apView(td.find((a) => a.status === 'in_progress'))) || null,
         queue: td.filter((a) => a.status === 'confirmed').sort(sortA).map(apView), pending: mine.filter((a) => a.status === 'pending' && a.date >= TODAY).sort(sortA).map(apView),
         stats: { total: td.filter((a) => !['cancelled', 'rejected'].includes(a.status)).length, waiting: td.filter((a) => a.status === 'confirmed').length, done: td.filter((a) => a.status === 'done').length,
           requests: mine.filter((a) => a.status === 'pending').length, no_show: td.filter((a) => a.status === 'no_show').length, cancel_requests: mine.filter((a) => a.status === 'cancel_requested').length } }; }],

@@ -216,7 +216,7 @@
         <h2>Qanday ishlaydi</h2>
         <div class="steps">
           ${[['steth', '01', 'Shifokorni tanlang', "Shifoxona, bo'lim va shifokorni tanlang — har birida nechta kishi kutayotgani ko'rinadi."],
-            ['ticket', '02', 'Chipta oling', "Qulay kun va vaqtni belgilang. Shifokor tasdiqlashi bilan chiptangiz faollashadi."],
+            ['ticket', '02', 'Chipta oling', "Qulay kun va vaqtni belgilang. Shifokor tasdiqlaydi — javob bermasa, qabuldan 1 soat oldin chipta o'zi tasdiqlanadi."],
             ['phone', '03', 'Jonli kuzating', "Navbatingiz yaqinlashganini shu sahifada ko'rib, o'z vaqtida yetib keling."]]
             .map(([i, n, t, d]) => `<div class="card step"><div class="top"><span class="sq-ico">${icon(i)}</span><span class="num">${n}</span></div><h3>${t}</h3><p>${d}</p></div>`).join('')}
         </div>
@@ -254,7 +254,7 @@
     const st = t.status;
     const steps = [
       ['Chipta olindi', fmtDT(t.created_at), 'done'],
-      st === 'pending' ? ['Shifokor tasdig\'i', 'Kutilmoqda', 'cur'] : st === 'cancel_requested' ? ["Bekor so'ralgan", 'Shifokor javobi kutilmoqda', 'cur'] : ['Shifokor tasdiqladi', 'Tasdiqlangan', 'done'],
+      st === 'pending' ? ['Shifokor tasdig\'i', 'Javob bo\'lmasa, qabuldan 1 soat oldin o\'zi tasdiqlanadi', 'cur'] : st === 'cancel_requested' ? ["Bekor so'ralgan", 'Javob bo\'lmasa, qabuldan 1 soat oldin o\'zi qabul qilinadi', 'cur'] : ['Shifokor tasdiqladi', 'Tasdiqlangan', 'done'],
       st === 'in_progress' ? ['Navbat keldi', 'Sizni chaqirishdi', 'done']
         : st === 'confirmed' && today ? ['Navbatda kutyapsiz', t.ahead ? `Oldingizda ${t.ahead} kishi` : 'Navbatingiz keldi', 'cur']
         : ['Navbatda kutish', today ? '—' : fmtDate(t.date, true), 'next'],
@@ -374,7 +374,7 @@
         bb.disabled = true;
         try {
           const a = await API.post('/patient/appointments', { doctor_id: Number(id), date: day, time, complaint: $('#cmp').value });
-          toast(`Chipta olindi: ${a.ticket}. Shifokor tasdiqlashini kuting.`);
+          toast(`Chipta olindi: ${a.ticket}. Shifokor javob bermasa, qabuldan 1 soat oldin avtomatik tasdiqlanadi.`);
           go('#/');
         } catch (e) { toast(e.message, true); bb.disabled = false; }
       };
@@ -408,7 +408,7 @@
         const confirmed = b.dataset.s === 'confirmed';
         const r = await modal({
           title: 'Navbatni bekor qilish', ok: confirmed ? "So'rov yuborish" : 'Bekor qilish', okClass: 'btn-danger', cancel: 'Orqaga',
-          sub: confirmed ? 'Navbat tasdiqlangan, shuning uchun bekor qilishga shifokor rozilik beradi. Sababini yozing.' : "Navbat hali tasdiqlanmagan — u darhol bekor qilinadi.",
+          sub: confirmed ? 'Navbat tasdiqlangan, shuning uchun bekor qilishga shifokor rozilik beradi. Sababini yozing. Shifokor qabuldan 1 soat oldingacha javob bermasa, so\'rovingiz avtomatik qabul qilinadi.' : "Navbat hali tasdiqlanmagan — u darhol bekor qilinadi.",
           body: field('Sabab', 'reason', '', 'textarea', `placeholder="Masalan: ishdan chiqa olmayman" ${confirmed ? 'required' : ''}`),
           onOk: (f) => API.post(`/patient/appointments/${b.dataset.c}/cancel`, f)
         });
@@ -583,7 +583,7 @@
             <a class="btn btn-outline-w" href="#/board/${t.doctor.hospital_id}" target="_blank">${icon('tv')}Tablo</a></div>`}
         </section>
         <section class="card card-pad"><div class="card-head"><h3>Navbat ro'yxati</h3><span class="badge b-teal">${rows.length} ta</span></div>
-          ${rows.map(({ a, k }) => `<div class="qline"><span class="ql-no">${esc(a.ticket)}</span><span class="ql-t">${esc(a.time)}</span><b>${esc(a.patient)}</b>${status(a.status)}
+          ${rows.map(({ a, k }) => `<div class="qline"><span class="ql-no">${esc(a.ticket)}</span><span class="ql-t">${esc(a.time)}</span><b>${esc(a.patient)}</b>${a.late ? '<span class="badge b-amber" title="Vaqti o\'tdi, hali chaqirilmagan">Kechikdi</span>' : status(a.status)}
             ${k === 'q' ? `<button class="btn ${!c && a === t.queue[0] ? 'btn-primary' : 'btn-ghost'} btn-sm" data-call="${a.id}" ${c ? 'disabled' : ''}>Chaqirish</button>`
               : k === 'p' ? `<button class="btn btn-ghost btn-sm" data-ok="${a.id}">Tasdiqlash</button>`
               : `<a class="btn btn-ghost btn-sm" href="#/requests">Javob berish</a>`}</div>`).join('') || '<div class="empty">Bugun navbat yo\'q.</div>'}
@@ -591,6 +591,7 @@
         </section></div>
       ${cr ? `<section class="card card-pad cr-card"><div class="card-head"><h3>Bekor qilish so'rovi</h3><span class="small muted">${esc(cr.ticket)} · ${esc(cr.patient)} · ${fmtDate(cr.date)} ${esc(cr.time)}</span></div>
         <div class="cr-reason"><span class="muted">Bemor sababi:</span> “${esc(cr.cancel_reason || '—')}”</div>
+        <div class="small muted">Qabuldan ${t.auto_min / 60} soat oldingacha javob bermasangiz, so'rov avtomatik qabul qilinadi.</div>
         <div class="field"><label>Javobingiz (rad etsangiz majburiy)</label><input class="input" id="crr" placeholder="Masalan: tahlil natijalari tayyor, bugun kelishingiz kerak"></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" id="crOk">Bekor qilishga rozi</button><button class="btn btn-danger" id="crNo">Sabab bilan rad etish</button>
           ${rq.cancel_requests.length > 1 ? `<a class="btn btn-ghost" href="#/requests">Yana ${rq.cancel_requests.length - 1} ta so'rov</a>` : ''}</div></section>` : ''}`,
@@ -634,7 +635,7 @@
   async function dRequests() {
     const r = await API.get('/doctor/requests');
     let tab = 'pending';
-    sShell('requests', "So'rovlar", "Navbat so'rovlarini tasdiqlang yoki sababini ko'rsatib rad eting. Bekor qilish so'rovlariga javob bering.",
+    sShell('requests', "So'rovlar", "Navbat so'rovlarini tasdiqlang yoki sababini ko'rsatib rad eting. Qabuldan 1 soat oldingacha javob berilmagan so'rov avtomatik qabul qilinadi.",
       `<div class="seg"><button data-t="pending">Yangi navbatlar (${r.pending.length})</button><button data-t="cancel">Bekor qilish so'rovlari (${r.cancel_requests.length})</button></div><div class="card" id="rl"></div>`);
     const draw = () => {
       $$('.seg button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));

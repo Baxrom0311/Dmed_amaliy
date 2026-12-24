@@ -72,6 +72,51 @@ std::string make_ticket(DB& db, long long doctor_id, const std::string& date, co
 }
 
 // Bemorning eng yaqin faol chiptasi va jonli navbat holati
+void auto_rules(DB& db) {
+    const std::string now = now_str(), t = today();
+    const std::string deadline = "datetime(a.date||' '||a.time, '-" + std::to_string(AUTO_MIN) + " minutes') <= ?";
+    // Tez tekshiruv: ishlov kerak bo'lmasa, yozmaymiz
+    if (!db.scalar("SELECT COUNT(*) FROM appointments a WHERE (a.status IN ('pending','cancel_requested') AND " + deadline +
+                   ") OR (a.status='confirmed' AND a.date<?)", {now, t}))
+        return;
+    db.script("BEGIN IMMEDIATE");
+    try {
+        // 1. O'tib ketgan kunlar: javobsiz qolganlar yopiladi
+        db.exec("UPDATE appointments SET status='cancelled', cancel_reply='Avtomatik: shifokor javob bermadi' "
+                "WHERE status='cancel_requested' AND date<?", {t});
+        db.exec("UPDATE appointments SET status='no_show' WHERE status IN ('pending','confirmed') AND date<?", {t});
+        // 2. Bugun/kelajak: qabulga AUTO_MIN daqiqa qolganda javobsiz bekor so'rovi qabul qilinadi
+        for (auto& a : db.query(std::string(APPT_SELECT) + "WHERE a.status='cancel_requested' AND " + deadline, {now})) {
+            db.exec("UPDATE appointments SET status='cancelled', cancel_reply='Avtomatik: shifokor javob bermadi' WHERE id=?", {a["id"]});
+            std::string tk = a["ticket"].get<std::string>();
+            notify(db, a["patient_id"], tk + "-chipta bo'yicha bekor qilish so'rovingiz avtomatik qabul qilindi (shifokor o'z vaqtida javob bermadi).", "good");
+            notify(db, a["doctor_id"], a["patient"].get<std::string>() + " " + tk + "-chiptani bekor qilish so'rovi javobsiz qoldi va avtomatik qabul qilindi.");
+            audit(db, 0, "cancel.auto", tk + "-chipta avtomatik bekor qilindi (" + a["doctor"].get<std::string>() + ")");
+        }
+        // 3. Javobsiz yangi navbat avtomatik tasdiqlanadi
+        for (auto& a : db.query(std::string(APPT_SELECT) + "WHERE a.status='pending' AND " + deadline, {now})) {
+            db.exec("UPDATE appointments SET status='confirmed' WHERE id=?", {a["id"]});
+            std::string tk = a["ticket"].get<std::string>();
+            notify(db, a["patient_id"], tk + "-chiptangiz avtomatik tasdiqlandi. " + a["date"].get<std::string>() + ", soat " +
+                                            a["time"].get<std::string>() + " — " + a["room"].get<std::string>() + "-xona.", "good");
+            notify(db, a["doctor_id"], a["patient"].get<std::string>() + " " + tk + "-chiptasi javobsiz qoldi va avtomatik tasdiqlandi.");
+            audit(db, 0, "confirm.auto", tk + "-chipta avtomatik tasdiqlandi (" + a["doctor"].get<std::string>() + ")");
+        }
+        db.script("COMMIT");
+    } catch (...) {
+        db.script("ROLLBACK");
+        throw;
+    }
+}
+
+// Shifokor qabulni qaysi vaqtgacha olib kelgani: bugun chaqirilgan/yakunlangan/kelmagan eng kech navbat vaqti.
+// Undan oldingi vaqtdagi, lekin hali tasdiqlangan holda turgan bemor "kechikkan" hisoblanadi.
+std::string queue_frontier(DB& db, long long doctor_id, const std::string& date) {
+    json f = db.one("SELECT MAX(time) AS t FROM appointments WHERE doctor_id=? AND date=? AND status IN ('in_progress','done','no_show')",
+                    {doctor_id, date});
+    return f.is_null() || f["t"].is_null() ? "" : f["t"].get<std::string>();
+}
+
 json patient_ticket(DB& db, long long patient_id) {
     std::string t = today();
     json a = db.one(std::string(APPT_SELECT) +
@@ -79,8 +124,10 @@ json patient_ticket(DB& db, long long patient_id) {
                         " ORDER BY (a.status='in_progress') DESC, a.date, a.time LIMIT 1",
                     {patient_id, t});
     if (a.is_null()) return nullptr;
-    long long ahead = db.scalar("SELECT COUNT(*) FROM appointments WHERE doctor_id=? AND date=? AND status='confirmed' AND time<?",
-                                {a["doctor_id"], a["date"], a["time"]});
+    // Kechikkan (shifokor allaqachon o'tib ketgan) bemorlar hisobga kirmaydi
+    std::string frontier = queue_frontier(db, a["doctor_id"].get<long long>(), a["date"].get<std::string>());
+    long long ahead = db.scalar("SELECT COUNT(*) FROM appointments WHERE doctor_id=? AND date=? AND status='confirmed' AND time<? AND time>?",
+                                {a["doctor_id"], a["date"], a["time"], frontier});
     long long slot = db.scalar("SELECT slot_minutes FROM doctors WHERE user_id=?", {a["doctor_id"]});
     json cur = db.one("SELECT ticket FROM appointments WHERE doctor_id=? AND date=? AND status='in_progress'", {a["doctor_id"], a["date"]});
     a["ahead"] = ahead;

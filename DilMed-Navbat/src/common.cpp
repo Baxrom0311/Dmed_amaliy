@@ -199,6 +199,7 @@ void App::route(const char* method, const std::string& pattern, Access acc, Hand
             res.set_content(j.dump(-1, ' ', false, json::error_handler_t::replace), "application/json; charset=utf-8");
         };
         try {
+            auto_rules(db);
             User u;
             bool logged = current_user(db, req, u);
             if (acc != Access::Public) {
