@@ -34,6 +34,7 @@ void register_doctor(App& app) {
             {"waiting", queue.size()},
             {"done", db.scalar("SELECT COUNT(*) FROM appointments WHERE doctor_id=? AND date=? AND status='done'", {u.id, t})},
             {"requests", pending.size()},
+            {"no_show", db.scalar("SELECT COUNT(*) FROM appointments WHERE doctor_id=? AND date=? AND status='no_show'", {u.id, t})},
             {"cancel_requests", db.scalar("SELECT COUNT(*) FROM appointments WHERE doctor_id=? AND status='cancel_requested'", {u.id})}};
         return json{{"date", t}, {"doctor", doctor_card(db, u.id)}, {"current", cur}, {"queue", queue}, {"pending", pending}, {"stats", stats}};
     });
