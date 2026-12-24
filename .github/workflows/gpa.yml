@@ -1,0 +1,103 @@
+# GPA-Kalkulyator: serverni yig'ish va API testlarini o'tkazish.
+# Windows ishida tayyor GPA-Kalkulyator.exe va to'liq papka yuklab olinadigan fayl (artifact) sifatida saqlanadi.
+name: GPA-Kalkulyator — yig'ish va test
+
+on:
+  push:
+    paths: ['GPA-Kalkulyator/**', '.github/workflows/gpa.yml']
+  pull_request:
+    paths: ['GPA-Kalkulyator/**', '.github/workflows/gpa.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux — yig'ish va test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: GPA-Kalkulyator
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Yig'ish
+        run: ./build.sh
+
+      - name: Serverni ishga tushirish
+        run: |
+          rm -rf data
+          ./GPA-Kalkulyator --port 5177 --no-browser > server.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:5177/api/auth/me > /dev/null && exit 0; sleep 1; done
+          cat server.log; exit 1
+
+      - name: API testlari
+        run: python3 tests/api_test.py http://localhost:5177
+
+      - name: Server jurnali (xato bo'lsa)
+        if: failure()
+        run: cat server.log || true
+
+  windows:
+    name: Windows — .exe yig'ish, test va zip
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: MSYS2 va g++ o'rnatish
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: mingw-w64-ucrt-x86_64-gcc
+
+      - name: GPA-Kalkulyator.exe ni yig'ish
+        shell: msys2 {0}
+        working-directory: GPA-Kalkulyator
+        run: |
+          mkdir -p build
+          gcc -O2 -DSQLITE_THREADSAFE=1 -DSQLITE_DQS=0 -c third_party/sqlite/sqlite3.c -o build/sqlite3.o
+          g++ -std=c++17 -O2 -D_WIN32_WINNT=0x0A00 -Ithird_party -Ithird_party/sqlite src/*.cpp build/sqlite3.o \
+              -o GPA-Kalkulyator.exe -static -s -lws2_32 -lmswsock
+          ls -la GPA-Kalkulyator.exe
+
+      - name: Serverni ishga tushirish
+        shell: bash
+        working-directory: GPA-Kalkulyator
+        run: |
+          rm -rf data
+          ./GPA-Kalkulyator.exe --port 5177 --no-browser > server.log 2>&1 &
+          for i in $(seq 90); do curl -sf http://localhost:5177/api/auth/me > /dev/null && exit 0; sleep 1; done
+          cat server.log; exit 1
+
+      - name: API testlari
+        shell: bash
+        working-directory: GPA-Kalkulyator
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tests/api_test.py http://localhost:5177
+
+      - name: Server jurnali (xato bo'lsa)
+        if: failure()
+        shell: bash
+        working-directory: GPA-Kalkulyator
+        run: cat server.log || true
+
+      - name: Zip tayyorlash
+        shell: bash
+        run: |
+          taskkill //F //IM GPA-Kalkulyator.exe || true
+          mkdir -p pkg/GPA-Kalkulyator
+          cd GPA-Kalkulyator
+          cp -r GPA-Kalkulyator.exe README.md build.bat build.sh sql src static tests third_party ../pkg/GPA-Kalkulyator/
+          find ../pkg -name __pycache__ -prune -exec rm -rf {} +
+
+      - name: Zip'ni saqlash
+        uses: actions/upload-artifact@v4
+        with:
+          name: GPA-Kalkulyator
+          path: pkg/
+          retention-days: 30
