@@ -1,0 +1,102 @@
+# DilMed-Navbat: har push'da serverni yig'ish va API testlarini o'tkazish.
+# Windows ishida tayyor DilMed-Navbat.exe va to'liq zip yuklab olinadigan fayl (artifact) sifatida saqlanadi.
+name: Yig'ish va test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux — yig'ish va test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: DilMed-Navbat
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Yig'ish
+        run: ./build.sh
+
+      - name: Serverni ishga tushirish
+        run: |
+          rm -rf data
+          ./DilMed-Navbat --port 5077 --no-browser > server.log 2>&1 &
+          for i in $(seq 60); do curl -sf http://localhost:5077/api/auth/me > /dev/null && exit 0; sleep 1; done
+          cat server.log; exit 1
+
+      - name: API testlari
+        run: python3 tests/api_test.py http://localhost:5077
+
+      - name: Server jurnali (xato bo'lsa)
+        if: failure()
+        run: cat server.log || true
+
+  windows:
+    name: Windows — .exe yig'ish, test va zip
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: MSYS2 va g++ o'rnatish
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: mingw-w64-ucrt-x86_64-gcc
+
+      - name: DilMed-Navbat.exe ni yig'ish
+        shell: msys2 {0}
+        working-directory: DilMed-Navbat
+        run: |
+          mkdir -p build
+          gcc -O2 -DSQLITE_THREADSAFE=1 -DSQLITE_DQS=0 -c third_party/sqlite/sqlite3.c -o build/sqlite3.o
+          g++ -std=c++17 -O2 -D_WIN32_WINNT=0x0A00 -Ithird_party -Ithird_party/sqlite src/*.cpp build/sqlite3.o \
+              -o DilMed-Navbat.exe -static -s -lws2_32 -lmswsock
+          ls -la DilMed-Navbat.exe
+
+      - name: Serverni ishga tushirish
+        shell: bash
+        working-directory: DilMed-Navbat
+        run: |
+          rm -rf data
+          ./DilMed-Navbat.exe --port 5077 --no-browser > server.log 2>&1 &
+          for i in $(seq 90); do curl -sf http://localhost:5077/api/auth/me > /dev/null && exit 0; sleep 1; done
+          cat server.log; exit 1
+
+      - name: API testlari
+        shell: bash
+        working-directory: DilMed-Navbat
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tests/api_test.py http://localhost:5077
+
+      - name: Server jurnali (xato bo'lsa)
+        if: failure()
+        shell: bash
+        working-directory: DilMed-Navbat
+        run: cat server.log || true
+
+      - name: Zip tayyorlash
+        shell: bash
+        run: |
+          taskkill //F //IM DilMed-Navbat.exe || true
+          mkdir -p pkg/DilMed-Navbat/dizayn
+          cd DilMed-Navbat
+          cp -r DilMed-Navbat.exe README.md build.bat build.sh sql src static tests third_party ../pkg/DilMed-Navbat/
+          cp ../design/DilMed-Navbat-UI.html ../pkg/DilMed-Navbat/dizayn/
+          find ../pkg -name __pycache__ -prune -exec rm -rf {} +
+
+      - name: Zip'ni saqlash
+        uses: actions/upload-artifact@v4
+        with:
+          name: DilMed-Navbat
+          path: pkg/
+          retention-days: 30
