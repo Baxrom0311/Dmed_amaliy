@@ -64,6 +64,12 @@ json doctor_card(DB& db, long long id);
 json doctor_schedule(DB& db, long long id);
 json free_slots(DB& db, long long doctor_id, const std::string& date);
 std::string make_ticket(DB& db, long long doctor_id, const std::string& date, const std::string& time);
+// Avtomatik qoidalar (har so'rovda tekshiriladi):
+//  - qabulgacha AUTO_MIN daqiqa qolganda javobsiz yangi navbat tasdiqlanadi, javobsiz bekor so'rovi qabul qilinadi;
+//  - o'tgan kunlardan qolgan tasdiqlangan navbat "kelmadi" bo'ladi.
+constexpr int AUTO_MIN = 60;
+void auto_rules(DB& db);
+std::string queue_frontier(DB& db, long long doctor_id, const std::string& date);
 json patient_ticket(DB& db, long long patient_id);
 
 // ---- Marshrutlar ----

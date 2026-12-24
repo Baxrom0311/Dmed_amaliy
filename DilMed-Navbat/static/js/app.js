@@ -62,19 +62,14 @@
       <aside class="auth-side">
         <div class="brand"><span class="logo inv"><i></i></span><span>DilMed-<b>Navbat</b></span></div>
         <div class="auth-copy">
-          <span class="pill"><i></i>Elektron navbat tizimi</span>
+          <span class="pill"><i></i>Bitta kirish — uch xil oyna</span>
           <h1>Shifoxonada navbat kutmang — navbat sizni kutsin</h1>
-          <p>Bemor, shifokor va shifoxona ma'muriyati uchun bitta tizim. Login va parolingiz bilan kiring — tizim sizga tegishli oynani o'zi ochadi.</p>
-          <div class="auth-feats">
-            <div>${icon('ticket')}Onlayn navbat</div><div>${icon('heart')}Kasallik tarixi</div><div>${icon('shield')}Ma'lumotlar himoyalangan</div>
-          </div>
+          <p>Login va parolingizni kiriting. Tizim kimligingizni o'zi aniqlaydi va faqat sizga kerakli oynani ochadi.</p>
         </div>
-        <div class="auth-mini">
-          <div class="ticket" style="width:270px;padding:20px 22px;border-radius:22px">
-            <div class="ticket-top"><span style="font-size:13px">Sizning chiptangiz</span><span class="badge b-sun">2 kishi qoldi</span></div>
-            <div class="ticket-no" style="font-size:50px;margin:12px 0 10px">014</div>
-            <div class="small"><b>Terapevt · 101-xona</b></div>
-          </div>
+        <div class="role-cards">
+          <div class="role-card"><span class="rc-ico sun">${icon('ticket')}</span><b>Bemor</b><span>Chiptasi, navbati, shifokorlar va kasallik tarixi</span></div>
+          <div class="role-card"><span class="rc-ico white">${icon('steth')}</span><b>Shifokor</b><span>Bugungi qabul, so'rovlar, ish vaqti va xulosalar</span></div>
+          <div class="role-card"><span class="rc-ico night">${icon('shield')}</span><b>Admin</b><span>Shifokorlar, foydalanuvchilar, bo'limlar va jurnal</span></div>
         </div>
       </aside>
       <main class="auth-main"><div class="auth-box">
@@ -86,8 +81,9 @@
         <form id="af" novalidate>
           <div class="field"><label>Login</label><div class="input-ico">${icon('user')}<input class="input" name="login" autocomplete="username" placeholder="Loginingiz" required></div></div>
           <div class="field"><label>Parol</label><div class="input-ico">${icon('lock')}<input class="input" type="password" name="password" autocomplete="current-password" placeholder="••••••••" required></div></div>
-          <button class="btn btn-primary btn-block" style="height:50px;margin-top:6px">Kirish ${icon('arrow')}</button>
+          <button class="btn btn-primary btn-block" style="height:52px;margin-top:6px">Kirish ${icon('arrow')}</button>
         </form>
+        <div class="notice" style="margin:16px 0 0">${icon('info')}<span>Shifokor va admin hisoblarini shifoxona ma'muriyati beradi. Ro'yxatdan o'tish faqat bemorlar uchun.</span></div>
         <div class="demo"><div style="margin-bottom:6px" class="muted">Sinov hisoblari (bosing — o'zi to'ldiriladi):</div>
           <div class="demo-row" data-l="bemor" data-p="Bemor2026!"><span>Bemor</span><b>bemor / Bemor2026!</b></div>
           <div class="demo-row" data-l="shifokor" data-p="Shifokor2026!"><span>Shifokor</span><b>shifokor / Shifokor2026!</b></div>
@@ -162,11 +158,29 @@
     else badge = `<span class="badge b-sun">${t.ahead === 0 ? 'Navbatingiz keldi' : t.ahead + ' kishi qoldi'}</span>`;
     const wait = t.status === 'in_progress' ? `Xonaga kiring: ${esc(t.room)}-xona`
       : today ? `Taxminiy kutish: ~${t.wait_min} daqiqa` : `${fmtDate(t.date, true)}, soat ${esc(t.time)}`;
+    const strip = queueStrip(t, today);
     return `<div class="ticket">
         <div class="ticket-top"><span>Sizning chiptangiz</span>${badge}</div>
-        <div class="ticket-no">${esc(t.ticket)}</div><div class="ticket-sep"></div>
-        <h4>${esc(t.specialty)} · ${esc(t.room)}-xona</h4><div class="meta">${wait}</div></div>
+        <div class="ticket-no">${esc(t.ticket)}</div>
+        ${strip}
+        <div class="ticket-sep"></div>
+        <div class="ticket-foot"><div><h4>${esc(t.specialty)} · ${esc(t.room)}-xona</h4><div class="meta">${esc(t.doctor)} · ${today ? 'bugun' : fmtDate(t.date)} ${esc(t.time)}</div></div>
+          ${today && t.status === 'confirmed' ? `<div class="wait"><span>Taxminiy kutish</span><b>~${t.wait_min} daq</b></div>` : `<div class="wait"><span>${t.status === 'in_progress' ? 'Xonaga kiring' : 'Holat'}</span><b class="sm">${t.status === 'in_progress' ? esc(t.room) + '-xona' : status(t.status)}</b></div>`}</div></div>
       ${today && t.now_serving ? `<div class="now-card"><span>Hozir qabulda</span><b>${esc(t.now_serving)}</b></div>` : ''}`;
+  }
+
+  // Navbat qatori: hozir qabuldagi chiptadan siznikigacha (ko'pi bilan 5 ta katak)
+  function queueStrip(t, today) {
+    if (!today || !t.now_serving || t.status !== 'confirmed') return '';
+    const cur = parseInt(t.now_serving, 10), me = parseInt(t.ticket, 10);
+    if (!(me > cur)) return '';
+    const pad = (n) => String(n).padStart(3, '0');
+    let cells = [];
+    if (me - cur <= 4) for (let n = cur; n <= me; n++) cells.push(n);
+    else cells = [cur, cur + 1, null, me - 1, me];
+    return `<div class="qstrip" aria-label="Navbat: ${pad(cur)} qabulda, ${t.ahead} kishi sizdan oldin, ${esc(t.ticket)} siz">
+        ${cells.map((n) => n === null ? '<span class="gap">…</span>' : `<span class="${n === cur ? 'now' : n === me ? 'me' : ''}">${pad(n)}</span>`).join('')}</div>
+      <div class="qstrip-lbl"><span>Qabulda</span><span>Siz</span></div>`;
   }
 
   async function showMyTicket() {
@@ -184,18 +198,25 @@
     pShell('home', `
       <section class="hero"><div class="wrap">
         <div>
-          <span class="pill"><i></i>Elektron navbat tizimi</span>
+          <span class="pill"><i></i>Salom, ${esc(ME.full_name.split(' ')[0])}!${r.ticket && r.ticket.date === r.ticket.today ? ' Bugun navbatingiz bor' : ''}</span>
           <h1>Shifoxonada navbat kutmang — navbat sizni kutsin</h1>
           <p class="lead">Uydan chiqmasdan shifokorga navbat oling va navbatingiz qachon kelishini jonli kuzating.</p>
-          <div class="actions"><a class="btn btn-white" href="#/doctors">Navbat olish ${icon('arrow')}</a></div>
+          <div class="actions"><a class="btn btn-white" href="#/doctors">Navbat olish ${icon('arrow')}</a>${r.hospitals[0] ? `<a class="btn btn-outline-w" style="height:50px" href="#/board/${r.ticket ? r.ticket.hospital_id : r.hospitals[0].id}" target="_blank">${icon('tv')}Navbat tablosi</a>` : ''}</div>
         </div>
         <div class="ticket-wrap" id="tw">${ticketCard(r.ticket)}</div>
+      </div></section>
+      ${statusBlock(r.ticket)}
+      <section class="wrap info-cards">${infoCards(r)}</section>
+      <section class="section" style="padding-bottom:20px"><div class="wrap">
+        <div class="sec-head"><div><h2>Tez navbat olish</h2><p>Bugun bo'sh vaqti bor shifokorlar</p></div>
+          <a class="btn btn-ghost" href="#/doctors">Barcha shifokorlar ${icon('arrow')}</a></div>
+        <div class="doc-grid" id="quick"><div class="card empty" style="grid-column:1/-1">Yuklanmoqda…</div></div>
       </div></section>
       <section class="section" style="background:linear-gradient(180deg,#f6fcfb,#f2f9f7)"><div class="wrap">
         <h2>Qanday ishlaydi</h2>
         <div class="steps">
           ${[['steth', '01', 'Shifokorni tanlang', "Shifoxona, bo'lim va shifokorni tanlang — har birida nechta kishi kutayotgani ko'rinadi."],
-            ['ticket', '02', 'Chipta oling', "Qulay kun va vaqtni belgilang. Shifokor tasdiqlashi bilan chiptangiz faollashadi."],
+            ['ticket', '02', 'Chipta oling', "Qulay kun va vaqtni belgilang. Shifokor tasdiqlaydi — javob bermasa, qabuldan 1 soat oldin chipta o'zi tasdiqlanadi."],
             ['phone', '03', 'Jonli kuzating', "Navbatingiz yaqinlashganini shu sahifada ko'rib, o'z vaqtida yetib keling."]]
             .map(([i, n, t, d]) => `<div class="card step"><div class="top"><span class="sq-ico">${icon(i)}</span><span class="num">${n}</span></div><h3>${t}</h3><p>${d}</p></div>`).join('')}
         </div>
@@ -216,9 +237,67 @@
     };
     draw('');
     $('#hq').oninput = (e) => draw(e.target.value.trim());
+    quickDoctors();
     timer = setInterval(async () => {
-      try { const x = await API.get('/patient/home'); const tw = $('#tw'); if (tw) tw.innerHTML = ticketCard(x.ticket); } catch (e) { /* */ }
+      try {
+        const x = await API.get('/patient/home');
+        const tw = $('#tw'); if (tw) tw.innerHTML = ticketCard(x.ticket);
+        const sb = $('#sblock'); if (sb) sb.outerHTML = statusBlock(x.ticket);
+      } catch (e) { /* */ }
     }, 15000);
+  }
+
+  // "Navbatingiz holati" — 4 bosqich
+  function statusBlock(t) {
+    if (!t) return '<div id="sblock"></div>';
+    const today = t.date === t.today;
+    const st = t.status;
+    const steps = [
+      ['Chipta olindi', fmtDT(t.created_at), 'done'],
+      st === 'pending' ? ['Shifokor tasdig\'i', 'Javob bo\'lmasa, qabuldan 1 soat oldin o\'zi tasdiqlanadi', 'cur'] : st === 'cancel_requested' ? ["Bekor so'ralgan", 'Javob bo\'lmasa, qabuldan 1 soat oldin o\'zi qabul qilinadi', 'cur'] : ['Shifokor tasdiqladi', 'Tasdiqlangan', 'done'],
+      st === 'in_progress' ? ['Navbat keldi', 'Sizni chaqirishdi', 'done']
+        : st === 'confirmed' && today ? ['Navbatda kutyapsiz', t.ahead ? `Oldingizda ${t.ahead} kishi` : 'Navbatingiz keldi', 'cur']
+        : ['Navbatda kutish', today ? '—' : fmtDate(t.date, true), 'next'],
+      st === 'in_progress' ? ['Qabulda', `${esc(t.room)}-xonaga kiring`, 'cur'] : ['Qabulga kirish', 'Chaqirilganda xabar keladi', 'next']
+    ];
+    return `<section class="wrap" id="sblock"><div class="card card-pad status-card">
+        <div class="card-head"><h3>Navbatingiz holati</h3><span class="small muted">Sahifa har 15 soniyada o'zi yangilanadi</span></div>
+        <ol class="steps4">${steps.map(([h, s2, k]) => `<li class="${k}"><i></i><b>${h}</b><span>${s2}</span></li>`).join('')}</ol></div></section>`;
+  }
+
+  function infoCards(r) {
+    const n = r.next, rec = r.last_record, m = r.medical || {};
+    const medTxt = [m.blood_type, m.allergies ? m.allergies : ''].filter(Boolean).join(' · ') || "Qon guruhi va allergiyani kiriting";
+    return `
+      <a class="card info-card" href="#/appointments"><span class="sq-ico">${icon('cal')}</span><span class="lbl">Keyingi navbat</span>
+        <b>${n ? `${esc(n.specialty)} · ${fmtDate(n.date)}, ${esc(n.time)}` : "Boshqa navbat yo'q"}</b><span class="go">${n ? status(n.status).replace(/<[^>]+>/g, '') : 'Navbatlarim'} →</span></a>
+      <a class="card info-card" href="#/history"><span class="sq-ico red">${icon('heart')}</span><span class="lbl">Oxirgi xulosa</span>
+        <b>${rec ? esc(rec.diagnosis || rec.title || 'Yozuv') : "Hali xulosa yo'q"}</b><span class="go">Kasallik tarixini ochish →</span></a>
+      <a class="card info-card" href="#/profile"><span class="sq-ico amber">${icon('drop')}</span><span class="lbl">Tibbiy ma'lumot</span>
+        <b>${esc(medTxt)}</b><span class="go">Profilni tahrirlash →</span></a>`;
+  }
+
+  // Bugun bo'sh vaqti bor 3 ta shifokor
+  async function quickDoctors() {
+    const box = $('#quick'); if (!box) return;
+    try {
+      const docs = await API.get('/doctors');
+      const today = iso(new Date());
+      const open = docs.filter((d) => d.accepting && d.active !== 0);
+      const res = [];
+      for (const d of open) {
+        if (res.length >= 3) break;
+        const sl = await API.get(`/doctors/${d.id}/slots?date=${today}`).catch(() => null);
+        const free = sl && sl.working ? sl.slots.filter((x) => x.free).map((x) => x.time) : [];
+        if (free.length) res.push([d, free.slice(0, 3)]);
+      }
+      if (!$('#quick')) return;
+      $('#quick').innerHTML = res.map(([d, fr]) => `<div class="card doc">
+          <div class="doc-top"><span class="avatar md">${esc(initials(d.full_name))}</span><div><h3>${esc(d.full_name)}</h3><div class="small muted">${esc(d.specialty)} · ${esc(d.room)}-xona</div></div></div>
+          <div class="slot-chips">${fr.map((x) => `<a href="#/doctors/${d.id}">${x}</a>`).join('')}</div>
+          <a class="btn btn-primary" href="#/doctors/${d.id}">Navbat olish ${icon('arrow')}</a></div>`).join('')
+        || `<div class="card empty" style="grid-column:1/-1">Bugun bo'sh vaqt qolmadi. <a href="#/doctors" style="color:var(--teal-600);font-weight:600">Boshqa kunga navbat oling</a></div>`;
+    } catch (e) { box.innerHTML = ''; }
   }
 
   /* ---------- Bemor: shifokorlar ---------- */
@@ -295,7 +374,7 @@
         bb.disabled = true;
         try {
           const a = await API.post('/patient/appointments', { doctor_id: Number(id), date: day, time, complaint: $('#cmp').value });
-          toast(`Chipta olindi: ${a.ticket}. Shifokor tasdiqlashini kuting.`);
+          toast(`Chipta olindi: ${a.ticket}. Shifokor javob bermasa, qabuldan 1 soat oldin avtomatik tasdiqlanadi.`);
           go('#/');
         } catch (e) { toast(e.message, true); bb.disabled = false; }
       };
@@ -329,7 +408,7 @@
         const confirmed = b.dataset.s === 'confirmed';
         const r = await modal({
           title: 'Navbatni bekor qilish', ok: confirmed ? "So'rov yuborish" : 'Bekor qilish', okClass: 'btn-danger', cancel: 'Orqaga',
-          sub: confirmed ? 'Navbat tasdiqlangan, shuning uchun bekor qilishga shifokor rozilik beradi. Sababini yozing.' : "Navbat hali tasdiqlanmagan — u darhol bekor qilinadi.",
+          sub: confirmed ? 'Navbat tasdiqlangan, shuning uchun bekor qilishga shifokor rozilik beradi. Sababini yozing. Shifokor qabuldan 1 soat oldingacha javob bermasa, so\'rovingiz avtomatik qabul qilinadi.' : "Navbat hali tasdiqlanmagan — u darhol bekor qilinadi.",
           body: field('Sabab', 'reason', '', 'textarea', `placeholder="Masalan: ishdan chiqa olmayman" ${confirmed ? 'required' : ''}`),
           onOk: (f) => API.post(`/patient/appointments/${b.dataset.c}/cancel`, f)
         });
@@ -445,12 +524,13 @@
       : [['Boshqaruv', [['#/', 'Umumiy holat', 'grid', 'dash'], ['#/appointments', 'Navbatlar', 'list', 'appointments'], ['#/doctors', 'Shifokorlar', 'steth', 'doctors'],
           ['#/users', 'Foydalanuvchilar', 'users', 'users'], ['#/departments', "Shifoxona va bo'limlar", 'building', 'departments']]],
          ['Tizim', [['#/audit', 'Amallar jurnali', 'shield', 'audit'], ['#/profile', 'Profil', 'user', 'profile']]]];
-    root.innerHTML = `<div class="app"><aside class="side">
+    const sub2 = ME.role === 'doctor' ? `${esc(ME.specialty || 'Shifokor')}${ME.room ? ' · ' + esc(ME.room) + '-xona' : ''}` : 'Administrator';
+    root.innerHTML = `<div class="app ${ME.role === 'admin' ? 'is-admin' : 'is-doctor'}"><aside class="side">
         <a href="#/" class="brand"><span class="logo"><i></i></span><span>DilMed-<b>Navbat</b></span></a>
+        <div class="side-user"><span class="avatar">${esc(initials(ME.full_name))}</span><div style="min-width:0"><b>${esc(ME.full_name)}</b><span>${sub2}</span></div></div>
         ${items.map(([lbl, arr]) => `<div class="side-label">${lbl}</div>` + arr.map(([h, t, i, k]) => `<a href="${h}" class="${active === k ? 'on' : ''}">${icon(i)}${t}<span class="count hidden" data-c="${k}"></span></a>`).join('')).join('')}
-        <div class="side-user"><span class="avatar">${esc(initials(ME.full_name))}</span><div style="min-width:0"><b>${esc(ME.full_name)}</b><span>${ME.role === 'doctor' ? esc(ME.specialty || 'Shifokor') : 'Administrator'}</span></div>
-        <button id="lo" title="Chiqish">${icon('logout')}</button></div></aside>
-      <main class="main"><div class="main-top"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div style="display:flex;gap:10px">${right}</div></div><div id="view">${inner}</div></main></div>`;
+        <button class="side-out" id="lo">${icon('logout')}Chiqish</button></aside>
+      <main class="main"><div class="main-top"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div><div class="main-acts">${right}</div></div><div id="view">${inner}</div></main></div>`;
     $('#lo').onclick = logout;
     if (ME.role === 'doctor') API.get('/doctor/counts').then((c) => {
       const el = $('[data-c=requests]'); if (el && c.requests > 0) { el.textContent = c.requests; el.classList.remove('hidden'); }
@@ -473,55 +553,89 @@
   const act = async (id, what, body, msg) => { try { await API.post(`/doctor/appointments/${id}/${what}`, body); if (msg) toast(msg); return true; } catch (e) { toast(e.message, true); return false; } };
 
   async function dToday() {
-    const t = await API.get('/doctor/today');
-    const c = t.current;
+    const [t, rq] = await Promise.all([API.get('/doctor/today'), API.get('/doctor/requests')]);
+    const c = t.current, cr = rq.cancel_requests[0];
+    const since = c && c.called_at ? Math.max(0, Math.round((Date.now() - new Date(c.called_at.replace(' ', 'T')).getTime()) / 60000)) : null;
+    const rows = [...t.queue.map((a) => ({ a, k: 'q' })), ...t.pending.filter((a) => a.date === t.date).map((a) => ({ a, k: 'p' })),
+      ...rq.cancel_requests.filter((a) => a.date === t.date).map((a) => ({ a, k: 'c' }))].sort((x, y) => x.a.time.localeCompare(y.a.time));
+    const accPill = t.doctor.accepting
+      ? `<span class="acc-pill on"><i></i>Yozilish ochiq</span><button class="btn btn-ghost" id="accBtn">Yozilishni yopish</button>`
+      : `<span class="acc-pill off" title="${esc(t.doctor.not_accepting_reason || '')}"><i></i>Yozilish yopiq</span><button class="btn btn-ghost" id="accBtn">Yozilishni ochish</button>`;
     sShell('today', 'Bugungi qabul', `${fmtDate(t.date, true)} · ${esc(t.doctor.room)}-xona`, `
-      <div class="stats">${stat('users', t.stats.total, 'Bugun jami')}${stat('clock', t.stats.waiting, 'Kutmoqda', 'background:var(--sun-100);color:#9a6300')}
-        ${stat('check', t.stats.done, 'Qabul qilindi', 'background:var(--green-100);color:var(--green)')}${stat('inbox', t.stats.requests, "Yangi so'rovlar", 'background:var(--blue-100);color:var(--blue)')}</div>
-      <div class="two"><div>
-        <div class="current">${c ? `<div class="lbl">Hozir qabulda</div><div class="num">${esc(c.ticket)}</div><h3>${esc(c.patient)}</h3>
-            <div style="color:rgba(255,255,255,.78);margin-top:4px">${c.patient_birth ? age(c.patient_birth) + ' yosh · ' : ''}${esc(c.time)}${c.complaint ? ' · ' + esc(c.complaint) : ''}</div>
-            <div class="acts"><button class="btn btn-sun" id="fin">${icon('check')}Yakunlash va xulosa</button><a class="btn btn-white" href="#/patients/${c.patient_id}">${icon('file')}Kasallik tarixi</a><button class="btn btn-white" id="ns">Kelmadi</button></div>`
-          : `<div class="lbl">Hozir qabulda hech kim yo'q</div><div class="num" style="font-size:40px;margin:16px 0">${t.queue.length ? esc(t.queue[0].ticket) + ' navbatda' : 'Navbat bo\'sh'}</div>
-            <div class="acts"><button class="btn btn-sun" id="nx" ${t.queue.length ? '' : 'disabled'}>${icon('mic')}Keyingi bemorni chaqirish</button><a class="btn btn-white" href="#/board/${t.doctor.hospital_id}" target="_blank">${icon('tv')}Tablo</a></div>`}</div>
-        <div class="card card-pad"><div class="card-head"><h3>Navbatdagilar</h3><span class="badge b-teal">${t.queue.length} kishi</span></div>
-          ${t.queue.map((a, i) => `<div class="q-row"><span class="q-no">${esc(a.ticket)}</span><div class="who"><b>${esc(a.patient)}</b><span>${esc(a.time)}${a.complaint ? ' · ' + esc(a.complaint) : ''}</span></div>
-            ${i === 0 && !c ? '<span class="badge b-sun">Keyingi</span>' : ''}<a class="btn btn-ghost btn-sm" href="#/patients/${a.patient_id}" title="Kasallik tarixi">${icon('file', 'sm')}</a>
-            <button class="btn btn-light btn-sm" data-call="${a.id}" ${c ? 'disabled' : ''}>Chaqirish</button></div>`).join('') || '<div class="empty">Bugun tasdiqlangan navbat qolmadi.</div>'}
-        </div></div>
-        <div>
-          <div class="card card-pad" style="margin-bottom:20px"><div class="card-head"><h3>Qabul holati</h3>
-            <label class="switch"><input type="checkbox" id="acc" ${t.doctor.accepting ? 'checked' : ''}><span></span></label></div>
-            ${t.doctor.accepting ? `<div class="notice teal">${icon('check')}<span>Yangi bemorlar sizga navbat olishi mumkin.</span></div>`
-              : `<div class="notice">${icon('info')}<span>Yangi yozilish yopiq. Sabab: <b>${esc(t.doctor.not_accepting_reason || '—')}</b></span></div>`}
-            <a href="#/schedule" class="btn btn-ghost btn-block">${icon('cal')}Ish vaqtini sozlash</a></div>
-          <div class="card card-pad"><div class="card-head"><h3>Yangi so'rovlar</h3><a class="small" style="color:var(--teal-600);font-weight:600" href="#/requests">Barchasi</a></div>
-            ${t.pending.slice(0, 5).map((a) => `<div class="q-row"><span class="q-no">${esc(a.ticket)}</span><div class="who"><b>${esc(a.patient)}</b><span>${fmtDate(a.date)}, ${esc(a.time)}</span></div>
-              <button class="btn btn-light btn-sm" data-ok="${a.id}" title="Tasdiqlash">${icon('check', 'sm')}</button></div>`).join('') || '<div class="empty" style="padding:20px">Yangi so\'rov yo\'q.</div>'}
-            ${t.stats.cancel_requests ? `<div class="notice" style="margin:12px 0 0">${icon('alert')}<span>${t.stats.cancel_requests} ta bekor qilish so'rovi javob kutmoqda. <a href="#/requests" style="font-weight:600">Ko'rish</a></span></div>` : ''}
-          </div></div></div>`,
-      `<button class="btn btn-ghost" id="rf">${icon('refresh')}Yangilash</button>`);
+      <div class="kpis">
+        <div class="kpi"><span>Bugun jami</span><b>${t.stats.total}</b></div>
+        <div class="kpi"><span>Qabul qilindi</span><b class="teal">${t.stats.done}</b></div>
+        <div class="kpi"><span>Navbatda</span><b class="amber">${t.stats.waiting}</b></div>
+        <div class="kpi"><span>Kelmadi</span><b class="red">${t.stats.no_show || 0}</b></div></div>
+      ${t.doctor.accepting ? '' : `<div class="notice">${icon('info')}<span>Yangi yozilish yopiq. Sabab: <b>${esc(t.doctor.not_accepting_reason || '—')}</b></span></div>`}
+      <div class="dgrid">
+        <section class="now-panel">${c ? `
+          <div class="np-head"><span>Hozir qabulda</span>${since !== null ? `<span class="np-since">${since < 1 ? 'Hozirgina chaqirildi' : since + ' daqiqadan beri'}</span>` : ''}</div>
+          <div class="np-who"><span class="np-no">${esc(c.ticket)}</span><div><b>${esc(c.patient)}</b><span>${c.patient_birth ? age(c.patient_birth) + ' yosh · ' : ''}${esc(c.time)}${c.complaint ? ' · ' + esc(c.complaint) : ''}</span></div></div>
+          <label class="np-lbl">Tashxis va xulosa<textarea id="dx" rows="3" placeholder="Tashxis, dorilar va tavsiya"></textarea></label>
+          <div class="np-acts"><button class="btn btn-sun" id="fin">${t.queue.length ? 'Yakunlash va keyingisi' : 'Yakunlash'}</button>
+<button class="btn btn-outline-w" id="ns">Kelmadi</button></div>
+          <div class="np-links"><a class="np-link" href="#/patients/${c.patient_id}">${icon('file', 'sm')}Kasallik tarixini ochish</a>
+            <button class="np-link" id="more">${icon('edit', 'sm')}To'liq xulosa (dorilar, tavsiya)</button></div>`
+        : `<div class="np-head"><span>Hozir qabulda hech kim yo'q</span></div>
+          <div class="np-who"><span class="np-no">${t.queue.length ? esc(t.queue[0].ticket) : '—'}</span><div><b>${t.queue.length ? esc(t.queue[0].patient) : "Navbat bo'sh"}</b><span>${t.queue.length ? 'Keyingi bemor · ' + esc(t.queue[0].time) : 'Tasdiqlangan navbat qolmadi'}</span></div></div>
+          <div class="np-acts"><button class="btn btn-sun" id="nx" ${t.queue.length ? '' : 'disabled'}>${icon('mic')}Keyingi bemorni chaqirish</button>
+            <a class="btn btn-outline-w" href="#/board/${t.doctor.hospital_id}" target="_blank">${icon('tv')}Tablo</a></div>`}
+        </section>
+        <section class="card card-pad"><div class="card-head"><h3>Navbat ro'yxati</h3><span class="badge b-teal">${rows.length} ta</span></div>
+          ${rows.map(({ a, k }) => `<div class="qline"><span class="ql-no">${esc(a.ticket)}</span><span class="ql-t">${esc(a.time)}</span><b>${esc(a.patient)}</b>${a.late ? '<span class="badge b-amber" title="Vaqti o\'tdi, hali chaqirilmagan">Kechikdi</span>' : status(a.status)}
+            ${k === 'q' ? `<button class="btn ${!c && a === t.queue[0] ? 'btn-primary' : 'btn-ghost'} btn-sm" data-call="${a.id}" ${c ? 'disabled' : ''}>Chaqirish</button>`
+              : k === 'p' ? `<button class="btn btn-ghost btn-sm" data-ok="${a.id}">Tasdiqlash</button>`
+              : `<a class="btn btn-ghost btn-sm" href="#/requests">Javob berish</a>`}</div>`).join('') || '<div class="empty">Bugun navbat yo\'q.</div>'}
+          ${t.pending.length > rows.filter((r) => r.k === 'p').length ? `<a class="small" style="display:block;margin-top:12px;color:var(--teal-600);font-weight:600" href="#/requests">Boshqa kunlarga ${t.pending.length - rows.filter((r) => r.k === 'p').length} ta yangi so'rov →</a>` : ''}
+        </section></div>
+      ${cr ? `<section class="card card-pad cr-card"><div class="card-head"><h3>Bekor qilish so'rovi</h3><span class="small muted">${esc(cr.ticket)} · ${esc(cr.patient)} · ${fmtDate(cr.date)} ${esc(cr.time)}</span></div>
+        <div class="cr-reason"><span class="muted">Bemor sababi:</span> “${esc(cr.cancel_reason || '—')}”</div>
+        <div class="small muted">Qabuldan ${t.auto_min / 60} soat oldingacha javob bermasangiz, so'rov avtomatik qabul qilinadi.</div>
+        <div class="field"><label>Javobingiz (rad etsangiz majburiy)</label><input class="input" id="crr" placeholder="Masalan: tahlil natijalari tayyor, bugun kelishingiz kerak"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" id="crOk">Bekor qilishga rozi</button><button class="btn btn-danger" id="crNo">Sabab bilan rad etish</button>
+          ${rq.cancel_requests.length > 1 ? `<a class="btn btn-ghost" href="#/requests">Yana ${rq.cancel_requests.length - 1} ta so'rov</a>` : ''}</div></section>` : ''}`,
+      `${accPill}<button class="btn btn-ghost" id="rf" title="Yangilash">${icon('refresh')}</button>`);
     $('#rf').onclick = dToday;
     if (c) {
-      $('#fin').onclick = async () => { if (await finishModal(c)) dToday(); };
+      const finish = async (callNext) => {
+        const dx = $('#dx').value.trim();
+        if (dx.length < 2) { toast('Tashxis va xulosani yozing', true); $('#dx').focus(); return; }
+        try {
+          await API.post(`/doctor/appointments/${c.id}/finish`, { diagnosis: dx, complaints: c.complaint || '' });
+          toast('Qabul yakunlandi, xulosa saqlandi');
+          if (callNext && t.queue.length) await act(t.queue[0].id, 'call', {}, `${t.queue[0].ticket} chaqirildi`);
+        } catch (e) { toast(e.message, true); }
+        dToday();
+      };
+      $('#fin').onclick = () => finish(true);
+      $('#more').onclick = async () => { if (await finishModal(c)) dToday(); };
       $('#ns').onclick = async () => { if (await confirmBox('Bemor kelmadimi?', `${esc(c.ticket)} — ${esc(c.patient)} "kelmadi" deb belgilanadi.`, 'Ha, kelmadi', 'btn-danger') && await act(c.id, 'noshow', {}, 'Belgilandi')) dToday(); };
     } else if ($('#nx')) $('#nx').onclick = async () => { if (await act(t.queue[0].id, 'call', {}, `${t.queue[0].ticket} chaqirildi`)) dToday(); };
     $$('[data-call]').forEach((b) => b.onclick = async () => { if (await act(b.dataset.call, 'call', {}, 'Bemor chaqirildi')) dToday(); });
     $$('[data-ok]').forEach((b) => b.onclick = async () => { if (await act(b.dataset.ok, 'confirm', {}, 'Tasdiqlandi')) dToday(); });
-    $('#acc').onchange = async (e) => {
-      if (e.target.checked) { await API.put('/doctor/accepting', { accepting: true }); toast('Yozilish ochildi'); return dToday(); }
+    if (cr) {
+      $('#crOk').onclick = async () => { if (await act(cr.id, 'cancel-decision', { approve: true }, 'Navbat bekor qilindi')) dToday(); };
+      $('#crNo').onclick = async () => {
+        const reply = $('#crr').value.trim();
+        if (reply.length < 3) { toast('Rad etish sababini yozing', true); $('#crr').focus(); return; }
+        if (await act(cr.id, 'cancel-decision', { approve: false, reply }, 'Javob yuborildi')) dToday();
+      };
+    }
+    $('#accBtn').onclick = async () => {
+      if (!t.doctor.accepting) { await API.put('/doctor/accepting', { accepting: true }); toast('Yozilish ochildi'); return dToday(); }
       const r = await modal({ title: 'Yangi yozilishni yopish', sub: "Bemorlar shifokor kartasida shu sababni ko'radi. Mavjud navbatlar saqlanadi.", ok: 'Yopish', okClass: 'btn-danger',
         body: field('Sabab', 'reason', '', 'text', 'required placeholder="Masalan: malaka oshirish kursida, 15-yanvargacha"'),
         onOk: (f) => { if (!f.reason.trim()) throw new Error('Sababni yozing'); return API.put('/doctor/accepting', { accepting: false, reason: f.reason }); } });
-      if (r) toast('Yozilish yopildi'); dToday();
+      if (r) { toast('Yozilish yopildi'); dToday(); }
     };
-    timer = setInterval(() => { if (!$('.modal-bg')) dToday(); }, 30000);
+    timer = setInterval(() => { const dx = $('#dx'); if (!$('.modal-bg') && !(dx && dx.value) && !($('#crr') && $('#crr').value)) dToday(); }, 30000);
   }
 
   async function dRequests() {
     const r = await API.get('/doctor/requests');
     let tab = 'pending';
-    sShell('requests', "So'rovlar", "Navbat so'rovlarini tasdiqlang yoki sababini ko'rsatib rad eting. Bekor qilish so'rovlariga javob bering.",
+    sShell('requests', "So'rovlar", "Navbat so'rovlarini tasdiqlang yoki sababini ko'rsatib rad eting. Qabuldan 1 soat oldingacha javob berilmagan so'rov avtomatik qabul qilinadi.",
       `<div class="seg"><button data-t="pending">Yangi navbatlar (${r.pending.length})</button><button data-t="cancel">Bekor qilish so'rovlari (${r.cancel_requests.length})</button></div><div class="card" id="rl"></div>`);
     const draw = () => {
       $$('.seg button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
@@ -634,21 +748,30 @@
 
   /* ================= ADMIN ================= */
   async function aDash() {
-    const s = await API.get('/admin/stats');
-    const max = Math.max(1, ...s.by_department.map((d) => d.count));
-    sShell('dash', 'Umumiy holat', `${fmtDate(s.date, true)} · shifoxona bo'yicha bugungi ko'rsatkichlar`, `
-      <div class="stats">${stat('users', s.patients, "Ro'yxatdagi bemorlar")}${stat('steth', s.doctors, 'Faol shifokorlar', 'background:var(--blue-100);color:var(--blue)')}
-        ${stat('ticket', s.today, 'Bugungi navbatlar', 'background:var(--sun-100);color:#9a6300')}${stat('check', s.done_today, 'Bugun qabul qilindi', 'background:var(--green-100);color:var(--green)')}</div>
-      <div class="two"><div class="card card-pad"><div class="card-head"><h3>Bugun bo'limlar kesimida</h3><a href="#/appointments" class="small" style="color:var(--teal-600);font-weight:600">Navbatlar</a></div>
-        ${s.by_department.map((d) => `<div style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;font-size:14.5px;margin-bottom:6px"><span>${esc(d.name)}</span><b>${d.count}</b></div>
-          <div style="height:10px;border-radius:99px;background:var(--teal-50)"><div style="height:100%;width:${(d.count / max) * 100}%;border-radius:99px;background:linear-gradient(90deg,var(--teal-600),var(--teal-400))"></div></div></div>`).join('')}
-        <div class="grid-3" style="margin-top:22px;gap:12px">
-          <div class="notice teal" style="margin:0;flex-direction:column;gap:2px"><span class="small">Tasdiq kutmoqda</span><b style="font-size:22px">${s.pending}</b></div>
-          <div class="notice" style="margin:0;flex-direction:column;gap:2px;background:var(--blue-100);color:var(--blue)"><span class="small">Bekor so'rovlari</span><b style="font-size:22px">${s.cancel_requests}</b></div>
-          <div class="notice" style="margin:0;flex-direction:column;gap:2px;background:var(--red-100);color:var(--red)"><span class="small">Yozilishi yopiq shifokor</span><b style="font-size:22px">${s.closed_doctors}</b></div></div></div>
-      <div class="card card-pad log"><div class="card-head"><h3>So'nggi amallar</h3><a href="#/audit" class="small" style="color:var(--teal-600);font-weight:600">Jurnal</a></div>
-        ${s.recent.map((l) => `<div class="q-row"><span class="avatar" style="width:34px;height:34px;font-size:12px">${esc(initials(l.user))}</span><div class="who"><b>${esc(l.details)}</b><span>${esc(l.user)} · ${fmtDT(l.created_at)}</span></div></div>`).join('')}</div></div>`);
+    const [s, docs] = await Promise.all([API.get('/admin/stats'), API.get('/admin/doctors')]);
+    const deps = s.by_department.slice(0, 6), max = Math.max(1, ...deps.map((d) => d.count));
+    const accepting = docs.filter((d) => d.active && d.accepting).length;
+    const top = docs.filter((d) => d.active).sort((x, y) => y.queue_today - x.queue_today).slice(0, 6);
+    const dot = (a) => /finish|confirm|approve|create|book/.test(a) ? 'teal' : /cancel|reject|noshow|block/.test(a) ? 'amber' : 'gray';
+    sShell('dash', 'Umumiy holat', `${fmtDate(s.date, true)} · bugungi ko'rsatkichlar`, `
+      <div class="kpis">
+        <div class="kpi hl"><span>Bugungi navbatlar</span><b>${s.today}</b><em>${s.done_today} tasi qabul qilindi</em></div>
+        <div class="kpi"><span>Shifokorlar</span><b>${s.doctors}</b><em>${accepting} tasi qabul qilyapti</em></div>
+        <div class="kpi"><span>Bemorlar</span><b>${s.patients}</b><em>Ro'yxatdan o'tganlar</em></div>
+        <div class="kpi"><span>Bekor so'rovlari</span><b class="amber">${s.cancel_requests}</b><em>Shifokor javobini kutyapti</em></div></div>
+      <div class="dgrid admin">
+        <section class="card card-pad"><div class="card-head"><h3>Bo'limlar bandligi</h3><a href="#/appointments" class="small" style="color:var(--teal-600);font-weight:600">Navbatlar →</a></div>
+          ${deps.map((d) => `<div class="bar"><div><span>${esc(d.name)}</span><b>${d.count}</b></div><i><em style="width:${Math.max(2, (d.count / max) * 100)}%"></em></i></div>`).join('')}</section>
+        <section class="card card-pad"><div class="card-head"><h3>Shifokorlar</h3><a href="#/doctors" class="small" style="color:var(--teal-600);font-weight:600">Hammasi →</a></div>
+          <div class="tbl-wrap"><table class="table tbl"><thead><tr><th>Shifokor</th><th>Bo'lim</th><th style="text-align:right">Bugun</th><th>Holat</th></tr></thead><tbody>
+          ${top.map((d) => `<tr><td><b>${esc(d.full_name)}</b></td><td class="muted">${esc(d.specialty)}</td><td style="text-align:right">${d.queue_today}</td>
+            <td>${d.accepting ? '<span class="badge b-teal">Qabul qilyapti</span>' : `<span class="badge b-amber" title="${esc(d.not_accepting_reason || '')}">Yozilish yopiq</span>`}</td></tr>`).join('')}
+          </tbody></table></div></section></div>
+      <section class="card card-pad"><div class="card-head"><h3>So'nggi amallar</h3><a href="#/audit" class="small" style="color:var(--teal-600);font-weight:600">Jurnal →</a></div>
+        ${s.recent.map((l) => `<div class="logline"><span class="t">${esc(String(l.created_at).slice(11, 16))}</span><i class="${dot(l.action)}"></i><span><b>${esc(l.user)}</b> ${esc(l.details)}</span></div>`).join('') || '<div class="empty">Hali amal yo\'q.</div>'}</section>`,
+      `<a class="btn btn-primary" href="#/doctors">${icon('plus')}Shifokor qo'shish</a>`);
   }
+
 
   async function aDoctors() {
     const [docs, deps] = await Promise.all([API.get('/admin/doctors'), API.get('/departments')]);

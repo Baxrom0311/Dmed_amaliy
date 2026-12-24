@@ -28,14 +28,17 @@ void register_doctor(App& app) {
         std::string q = std::string(APPT_SELECT) + "WHERE a.doctor_id=? AND a.date=? ";
         json cur = db.one(q + "AND a.status='in_progress'", {u.id, t});
         json queue = db.query(q + "AND a.status='confirmed' ORDER BY a.time", {u.id, t});
+        std::string frontier = queue_frontier(db, u.id, t);
+        for (auto& a : queue) a["late"] = !frontier.empty() && a["time"].get<std::string>() < frontier;
         json pending = db.query(std::string(APPT_SELECT) + "WHERE a.doctor_id=? AND a.status='pending' AND a.date>=? ORDER BY a.date, a.time", {u.id, t});
         json stats = {
             {"total", db.scalar("SELECT COUNT(*) FROM appointments WHERE doctor_id=? AND date=? AND status NOT IN ('cancelled','rejected')", {u.id, t})},
             {"waiting", queue.size()},
             {"done", db.scalar("SELECT COUNT(*) FROM appointments WHERE doctor_id=? AND date=? AND status='done'", {u.id, t})},
             {"requests", pending.size()},
+            {"no_show", db.scalar("SELECT COUNT(*) FROM appointments WHERE doctor_id=? AND date=? AND status='no_show'", {u.id, t})},
             {"cancel_requests", db.scalar("SELECT COUNT(*) FROM appointments WHERE doctor_id=? AND status='cancel_requested'", {u.id})}};
-        return json{{"date", t}, {"doctor", doctor_card(db, u.id)}, {"current", cur}, {"queue", queue}, {"pending", pending}, {"stats", stats}};
+        return json{{"date", t}, {"auto_min", AUTO_MIN}, {"doctor", doctor_card(db, u.id)}, {"current", cur}, {"queue", queue}, {"pending", pending}, {"stats", stats}};
     });
 
     app.route("GET", "/api/doctor/requests", Access::Doctor, [&](const Req&, Res&, const User& u) {

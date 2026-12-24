@@ -6,7 +6,17 @@ void register_patient(App& app) {
 
     app.route("GET", "/api/patient/home", Access::Patient, [&](const Req&, Res&, const User& u) {
         json hosp = db.query("SELECT * FROM hospitals ORDER BY id");
-        return json{{"ticket", patient_ticket(db, u.id)}, {"hospitals", hosp}};
+        json ticket = patient_ticket(db, u.id);
+        long long tid = ticket.is_null() ? 0 : ticket["id"].get<long long>();
+        json next = db.one(std::string(APPT_SELECT) +
+                               "WHERE a.patient_id=? AND a.id<>? AND a.date>=? AND a.status IN ('pending','confirmed','cancel_requested')"
+                               " ORDER BY a.date, a.time LIMIT 1",
+                           {u.id, tid, today()});
+        json rec = db.one("SELECT r.date, r.title, r.diagnosis, COALESCE(du.full_name,'') AS doctor FROM medical_records r"
+                          " LEFT JOIN users du ON du.id=r.doctor_id WHERE r.patient_id=? ORDER BY r.date DESC, r.id DESC LIMIT 1",
+                          {u.id});
+        json med = db.one("SELECT blood_type, allergies, chronic FROM users WHERE id=?", {u.id});
+        return json{{"ticket", ticket}, {"hospitals", hosp}, {"next", next}, {"last_record", rec}, {"medical", med}};
     });
 
     app.route("GET", "/api/patient/appointments", Access::Patient, [&](const Req&, Res&, const User& u) {

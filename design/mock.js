@@ -128,7 +128,11 @@
     ['GET', /^\/profile$/, () => { need(); return pubUser(me); }],
     ['PUT', /^\/profile$/, (b) => { need(); ['full_name', 'phone', 'birth_date', 'gender', 'address', 'blood_type', 'allergies', 'chronic'].forEach((k) => { if (k in b) me[k] = b[k]; }); return { user: pubUser(me) }; }],
     ['POST', /^\/profile\/password$/, (b) => { if (b.old !== me.password) err(400, "Joriy parol noto'g'ri"); me.password = b.new; return { ok: true }; }],
-    ['GET', /^\/patient\/home$/, () => { need('patient'); return { ticket: homeTicket(me.id), hospitals: R[4][2]() }; }],
+    ['GET', /^\/patient\/home$/, () => { need('patient'); const tk = homeTicket(me.id); const act = ['pending', 'confirmed', 'cancel_requested'];
+      const nx = appts.filter((a) => a.patient_id === me.id && (!tk || a.id !== tk.id) && a.date >= TODAY && act.includes(a.status)).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time))[0];
+      const rc = records.filter((r) => r.patient_id === me.id).sort((a, b) => b.date.localeCompare(a.date))[0]; const mu = U(me.id);
+      return { ticket: tk, hospitals: R[4][2](), next: nx ? apView(nx) : null, last_record: rc ? recView(rc) : null,
+        medical: { blood_type: mu.blood_type || '', allergies: mu.allergies || '', chronic: mu.chronic || '' } }; }],
     ['GET', /^\/patient\/appointments$/, () => { need('patient'); return appts.filter((a) => a.patient_id === me.id).sort(sortA).reverse().map(apView); }],
     ['POST', /^\/patient\/appointments$/, (b) => { need('patient'); const d = Dc(b.doctor_id); if (!d.accepting) err(400, 'Shifokor hozir yozilishni yopgan');
       const s = slots(d, b.date).slots.find((x) => x.time === b.time); if (!s || !s.free) err(409, 'Bu vaqt band, boshqasini tanlang');
@@ -144,10 +148,10 @@
     ['DELETE', /^\/patient\/records\/(\d+)$/, (b, id) => { const i = records.findIndex((r) => r.id === Number(id) && r.patient_id === me.id && !r.doctor_id); records.splice(i, 1); return { ok: true }; }],
     ['GET', /^\/doctor\/counts$/, () => ({ requests: appts.filter((a) => a.doctor_id === me.id && ['pending', 'cancel_requested'].includes(a.status)).length, notifications: notifs.filter((n) => n.user_id === me.id && !n.read).length })],
     ['GET', /^\/doctor\/today$/, () => { need('doctor'); const mine = appts.filter((a) => a.doctor_id === me.id), td = mine.filter((a) => a.date === TODAY);
-      return { date: TODAY, doctor: docView(Dc(me.id)), current: (td.find((a) => a.status === 'in_progress') && apView(td.find((a) => a.status === 'in_progress'))) || null,
+      return { date: TODAY, auto_min: 60, doctor: docView(Dc(me.id)), current: (td.find((a) => a.status === 'in_progress') && apView(td.find((a) => a.status === 'in_progress'))) || null,
         queue: td.filter((a) => a.status === 'confirmed').sort(sortA).map(apView), pending: mine.filter((a) => a.status === 'pending' && a.date >= TODAY).sort(sortA).map(apView),
         stats: { total: td.filter((a) => !['cancelled', 'rejected'].includes(a.status)).length, waiting: td.filter((a) => a.status === 'confirmed').length, done: td.filter((a) => a.status === 'done').length,
-          requests: mine.filter((a) => a.status === 'pending').length, cancel_requests: mine.filter((a) => a.status === 'cancel_requested').length } }; }],
+          requests: mine.filter((a) => a.status === 'pending').length, no_show: td.filter((a) => a.status === 'no_show').length, cancel_requests: mine.filter((a) => a.status === 'cancel_requested').length } }; }],
     ['GET', /^\/doctor\/requests$/, () => ({ pending: appts.filter((a) => a.doctor_id === me.id && a.status === 'pending').sort(sortA).map(apView), cancel_requests: appts.filter((a) => a.doctor_id === me.id && a.status === 'cancel_requested').sort(sortA).map(apView) })],
     ['POST', /^\/doctor\/appointments\/(\d+)\/confirm$/, (b, id) => { const a = myA(id); a.status = 'confirmed'; notify(a.patient_id, `${me.full_name} ${a.ticket}-chiptangizni tasdiqladi.`, 'good'); log('confirm', `${a.ticket}-chipta tasdiqlandi`); return { ok: true }; }],
     ['POST', /^\/doctor\/appointments\/(\d+)\/reject$/, (b, id) => { const a = myA(id); a.status = 'rejected'; a.reject_reason = b.reason; notify(a.patient_id, `${me.full_name} navbatingizni rad etdi: ${b.reason}`, 'bad'); return { ok: true }; }],

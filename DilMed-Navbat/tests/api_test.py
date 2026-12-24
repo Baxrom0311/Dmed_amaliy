@@ -1,6 +1,6 @@
 """DilMed-Navbat API sinovlari. Ishlatish: python tests/api_test.py [http://localhost:5000]
 Server namunaviy baza bilan ishlab turgan bo'lishi kerak (sinov o'z yozuvlarini qo'shadi)."""
-import json, sys, urllib.request, urllib.error, http.cookiejar, datetime, random
+import json, sys, os, sqlite3, urllib.request, urllib.error, http.cookiejar, datetime, random
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:5000'
 ok = fail = 0
@@ -117,6 +117,50 @@ check('shifokorni bloklash', adm.call('PUT', f"/admin/users/{r['id']}/active", {
 check("bloklangan shifokor sessiyasi o'chdi → 401", nd.call('GET', '/doctor/today')[0] == 401)
 check("bo'limda shifokor bor — o'chirib bo'lmaydi", adm.call('DELETE', '/admin/departments/1')[0] == 400)
 s, au = adm.call('GET', '/admin/audit'); check('jurnalda amallar bor', s == 200 and len(au) > 5)
+
+print("9. Avtomatik qoidalar (sanalar bazaga to'g'ridan-to'g'ri yoziladi)")
+DBP = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'dilmed.db')
+con = sqlite3.connect(DBP, timeout=10)
+uid = lambda l: con.execute('SELECT id FROM users WHERE login=?', (l,)).fetchone()[0]
+def ins(pid, did, date, time, st, reason=''):
+    con.execute("INSERT INTO appointments(patient_id,doctor_id,date,time,ticket,status,cancel_reason) VALUES(?,?,?,?,?,?,?)",
+                (pid, did, date, time, '9' + time[3:5], st, reason)); con.commit()
+    return con.execute('SELECT last_insert_rowid()').fetchone()[0]
+st = lambda i: con.execute('SELECT status FROM appointments WHERE id=?', (i,)).fetchone()[0]
+aliyeva = uid('aliyeva'); yday = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+p_old = ins(uid('bemor5'), aliyeva, yday, '06:00', 'pending')
+c_old = ins(uid('bemor6'), aliyeva, yday, '06:15', 'confirmed')
+r_old = ins(uid('bemor7'), aliyeva, yday, '06:30', 'cancel_requested', 'Kasal bo\'ldim')
+soon = datetime.datetime.now() + datetime.timedelta(minutes=30)
+near = soon.date() == datetime.date.today()
+if near:
+    p_now = ins(uid('bemor8'), aliyeva, soon.date().isoformat(), soon.strftime('%H:%M'), 'pending')
+    later = datetime.datetime.now() + datetime.timedelta(minutes=31)
+    r_now = ins(uid('bemor9'), aliyeva, later.date().isoformat(), later.strftime('%H:%M'), 'cancel_requested', 'Ishim chiqdi')
+far = (datetime.date.today() + datetime.timedelta(days=20)).isoformat()
+p_far = ins(uid('bemor10'), aliyeva, far, '06:45', 'pending')
+Client().call('GET', '/auth/me')   # istalgan so'rov qoidalarni ishga tushiradi
+check("kechagi javobsiz navbat → kelmadi", st(p_old) == 'no_show')
+check("kechagi tasdiqlangan, kelmagan → kelmadi", st(c_old) == 'no_show')
+check("kechagi javobsiz bekor so'rovi → bekor qilindi", st(r_old) == 'cancelled')
+if near:
+    check("qabulga 30 daqiqa qolgan javobsiz navbat → avtomatik tasdiqlandi", st(p_now) == 'confirmed')
+    check("qabulga 31 daqiqa qolgan javobsiz bekor so'rovi → avtomatik qabul qilindi", st(r_now) == 'cancelled')
+    n = con.execute("SELECT COUNT(*) FROM notifications WHERE user_id=? AND text LIKE '%avtomatik tasdiqlandi%'", (uid('bemor8'),)).fetchone()[0]
+    check("bemorga avtomatik tasdiq xabari bordi", n >= 1)
+else:
+    print('  --   yarim tunga yaqin: "30 daqiqa qolgan" sinovlari o\'tkazib yuborildi')
+check("20 kundan keyingi navbat tegilmadi (hali tasdiq kutadi)", st(p_far) == 'pending')
+
+# Kechikkan bemor "nechta kishi qoldi" hisobiga kirmaydi
+d2 = (datetime.date.today() + datetime.timedelta(days=21)).isoformat()
+late_c = Client(); late_c.call('POST', '/auth/register', {'full_name': 'Navbat Sinov', 'phone': '+998901112255', 'birth_date': '1992-01-01', 'login': login_name + 'q', 'password': 'sinov123'})
+ins(uid('bemor2'), aliyeva, d2, '07:00', 'confirmed')     # 07:00 — kechikdi (shifokor 07:15 ga o'tib ketgan)
+ins(uid('bemor3'), aliyeva, d2, '07:15', 'in_progress')   # hozir qabulda
+ins(uid(login_name + 'q'), aliyeva, d2, '07:30', 'confirmed')
+s, h = late_c.call('GET', '/patient/home')
+check("kechikkan bemor hisobga kirmaydi → oldingizda 0 kishi", s == 200 and h['ticket'] and h['ticket']['ahead'] == 0, h.get('ticket'))
+con.close()
 
 print(f'\nNatija: {ok} ta OK, {fail} ta xato')
 sys.exit(1 if fail else 0)
